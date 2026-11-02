@@ -104,12 +104,20 @@ impl Pickup {
             self.uploaded = Some(index);
         }
         let angle = self.tilt.update(position, dt, reduced);
+        let offset =
+            crate::geometry::subpixel_offset(position, canvas.window().size(), self.size());
+        let destination = sdl3::render::FRect::new(
+            offset.0,
+            offset.1,
+            self.size().0 as f32,
+            self.size().1 as f32,
+        );
         canvas.clear();
         canvas
             .copy_ex(
                 texture,
                 None,
-                None,
+                Some(destination),
                 f64::from(angle),
                 Some(self.pivot),
                 false,

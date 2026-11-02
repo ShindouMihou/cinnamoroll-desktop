@@ -45,7 +45,7 @@ fn automatic_sleep_wakes_on_activity_but_manual_naps_stay_tucked_in() {
 fn automatic_chase_requires_recent_mouse_movement_and_respects_quiet_breaks() {
     let mut pet = pet();
     pet.settings.occasional_chase = true;
-    pet.interact(Activity::Idle, 260.);
+    pet.interact(Activity::Idle, 250.);
     pet.maybe_chase(310., false);
     assert!(!pet.play.busy());
     pet.interaction.notice_pointer((90., 100.), (0., 0.), 310.);
@@ -236,7 +236,9 @@ fn ambient_moments_wait_for_quiet_idle_and_never_interrupt_focus_or_manual_naps(
     assert_eq!(pet.companion.next_surprise, 1.);
     pet.settings.reduced_motion = false;
     pet.maybe_surprise(100., false);
-    assert!((220. ..=340.).contains(&pet.companion.next_surprise));
+    assert_eq!(pet.companion.next_surprise, 1.);
+    pet.maybe_surprise(130., false);
+    assert!((250. ..=370.).contains(&pet.companion.next_surprise));
     let deadline = pet.companion.next_surprise;
     pet.maybe_surprise(101., false);
     assert_eq!(pet.companion.next_surprise, deadline);
@@ -288,6 +290,8 @@ fn surprise_items_wait_for_an_offer_and_respect_focus_and_existing_toys() {
     assert!(pet.companion.item.is_none());
     pet.companion.study.stop();
     pet.maybe_item(33., false);
+    assert!(pet.companion.item.is_none());
+    pet.maybe_item(63., false);
     let item = pet.companion.item.as_ref().unwrap();
     assert!(item.spontaneous);
     assert!(!item.activated);
@@ -511,10 +515,11 @@ fn recovery_sleep_respects_pause_and_can_finish_without_idle_api() {
 #[test]
 fn everyday_routines_arrive_within_minutes_and_cycle_through_awake_activities() {
     let mut p = pet();
+    p.settings.wandering = false;
     p.settings.extras.last_gift_day = Some(crate::companion::extras::day());
     let mut seen = std::collections::HashSet::new();
     let mut now = 100.;
-    for _ in 0..9 {
+    for _ in 0..crate::companion::routine::Routine::COUNT {
         p.interact(Activity::Idle, now - 60.);
         p.companion.next_surprise = now;
         p.maybe_surprise(now, false);
@@ -593,4 +598,36 @@ fn welcome_back_has_a_small_followup_but_stays_simple_for_quiet_preferences() {
     p.settings.extras.ambient_surprises = true;
     p.welcome_back(30., true);
     assert!(p.companion.after_action.is_none());
+}
+
+#[test]
+fn outings_respect_study_sleep_wandering_and_direct_interaction() {
+    use crate::companion::excursion::Kind;
+    let mut p = pet();
+    p.position = (400., 300.);
+    p.settings.wandering = false;
+    assert!(!p.start_excursion(Kind::ScentTrail, 0., false));
+    p.settings.wandering = true;
+    assert!(!p.start_excursion(Kind::ScentTrail, 0., true));
+    p.companion.study.start(0., 25);
+    assert!(!p.start_excursion(Kind::ScentTrail, 1., false));
+    p.companion.study.stop();
+    p.toggle_nap(2.);
+    assert!(!p.start_excursion(Kind::ScentTrail, 3., false));
+    p.interact(Activity::Idle, 4.);
+    assert!(p.start_excursion(Kind::ScentTrail, 5., false));
+    assert!(p.quiet_busy());
+    let due = p.companion.excursion.as_ref().unwrap().expires;
+    p.hold_for_menu(20.);
+    assert_eq!(p.companion.excursion.as_ref().unwrap().expires, due + 20.);
+    p.interact(Activity::Held, 7.);
+    assert!(p.companion.excursion.is_none());
+}
+
+#[test]
+fn favorite_toy_defaults_and_choices_are_safe_for_older_settings() {
+    let old: crate::companion::preferences::Extras = serde_json::from_str("{}").unwrap();
+    assert!(old.favorites.enabled);
+    assert!(!old.favorites.has_preferences());
+    assert!(old.validate());
 }

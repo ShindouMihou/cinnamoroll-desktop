@@ -1,3 +1,4 @@
+pub(crate) mod memory_check;
 #[cfg(target_os = "macos")]
 mod tray_macos;
 use crate::{art, behavior::Activity, command::Command, geometry::Bounds, settings::Settings};

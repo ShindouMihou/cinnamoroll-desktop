@@ -31,7 +31,9 @@ pub fn validate_rules(rules: &[IdleRule]) -> Result<(), String> {
             || !(0.0..=86_400.0).contains(&rule.cooldown_seconds)
             || matches!(
                 rule.activity,
-                Activity::PlaneReturn
+                Activity::Turn
+                    | Activity::Settle
+                    | Activity::PlaneReturn
                     | Activity::TeaSip
                     | Activity::PlushHug
                     | Activity::EarWiggle

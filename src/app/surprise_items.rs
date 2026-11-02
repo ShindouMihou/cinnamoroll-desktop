@@ -1,5 +1,5 @@
 use super::*;
-use crate::companion::world::{Item, Kind};
+use crate::companion::world::Item;
 
 impl Pet {
     pub(super) fn maybe_item(&mut self, now: f64, low_battery: bool) {
@@ -9,7 +9,8 @@ impl Pet {
         if self.companion.next_item == 0. {
             self.schedule_item(now);
         }
-        if now < self.companion.next_item
+        if !self.companion.rhythm.ready(now)
+            || now < self.companion.next_item
             || self.hidden
             || self.brain.paused
             || self.settings.reduced_motion
@@ -24,19 +25,11 @@ impl Pet {
             return;
         }
         self.schedule_item(now);
-        let kinds = [
-            Kind::Ball,
-            Kind::Brush,
-            Kind::Dandelion,
-            Kind::SnowGlobe,
-            Kind::Treat,
-            Kind::Wand,
-            Kind::Ribbon,
-            Kind::Tea,
-            Kind::Plush,
-            Kind::Blanket,
-        ];
-        let kind = kinds[fastrand::usize(..kinds.len())];
+        let kind = self
+            .settings
+            .extras
+            .favorites
+            .choose(self.companion.last_surprise_item);
         let pet = self.size();
         let home = self.settings.cozy_corner.then(|| {
             crate::companion::corner_home(
@@ -64,6 +57,8 @@ impl Pet {
         item.spontaneous = true;
         item.expires = now + 120.;
         self.companion.item = Some(item);
+        self.companion.last_surprise_item = Some(kind);
+        self.companion.rhythm.settle(now, self.brain.quiet_seconds);
         self.start(Activity::Wave, now);
     }
 

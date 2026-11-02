@@ -80,6 +80,10 @@ impl Pet {
             Command::Surprises => {
                 self.settings.extras.ambient_surprises = !self.settings.extras.ambient_surprises
             }
+            Command::RememberFavorites => {
+                self.settings.extras.favorites.enabled = !self.settings.extras.favorites.enabled
+            }
+            Command::ResetFavorites => self.settings.extras.favorites.reset(),
             Command::SurpriseItems => {
                 self.settings.extras.surprise_items = !self.settings.extras.surprise_items;
                 self.companion.next_item = 0.;
@@ -175,7 +179,8 @@ impl Pet {
             self.companion.next_surprise =
                 now + crate::companion::routine::Routine::delay(self.brain.quiet_seconds, true);
         }
-        if now < self.companion.next_surprise
+        if !self.companion.rhythm.ready(now)
+            || now < self.companion.next_surprise
             || !self.settings.extras.ambient_surprises
             || self.hidden
             || self.brain.paused
@@ -209,7 +214,18 @@ impl Pet {
         } else {
             None
         }
-        .unwrap_or_else(|| self.companion.routine.next());
+        .unwrap_or_else(|| {
+            self.companion.routine.next_at({
+                use chrono::Timelike;
+                chrono::Local::now().hour()
+            })
+        });
+        if fastrand::u8(..3) != 0
+            && let Some(kind) = crate::companion::excursion::Kind::for_activity(choice)
+            && self.start_excursion(kind, now, low_battery)
+        {
+            return;
+        }
         if choice == Activity::Wave && self.settings.touch_enabled {
             self.offer_paw(now);
             return;

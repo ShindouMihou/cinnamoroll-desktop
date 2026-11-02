@@ -1,4 +1,5 @@
 mod corner_drag;
+mod hit_area;
 mod input;
 pub(crate) use input::InputPosition;
 pub(crate) mod moments_check;
@@ -271,7 +272,7 @@ impl Scene {
             if self.item.is_none() {
                 self.item = Some(Overlay::new(&self.video, "Cinnamoroll · Toy or treat")?);
             }
-            self.item.as_mut().ok_or("Missing toy window")?.show(
+            self.item.as_mut().ok_or("Missing toy window")?.show_item(
                 kind,
                 logical,
                 (
@@ -279,20 +280,19 @@ impl Scene {
                     item.position.1 - logical.1 as f32 / 2.,
                 ),
                 tick,
+                !item.held && !item.carried,
             )?;
             if item.kind == Kind::Ribbon
                 && let Some(toy) = self.item.as_ref()
             {
                 crate::native::stacking::below(toy.canvas.window(), pet_window)?;
             }
-            if let Some(text) = item.hint() {
-                let position = bounds.clamp(
-                    (
-                        item.position.0 - 90.,
-                        item.position.1 + logical.1 as f32 / 2. + 4.,
-                    ),
-                    (180, 24),
-                );
+            if let Some(text) = item.hint().filter(|_| {
+                item.kind == Kind::HideCups
+                    || now - item.last_pop < 6.
+                    || self.item.as_ref().is_some_and(Overlay::hovered)
+            }) {
+                let position = hit_area::hint_position(item.position, logical, bounds);
                 if self.hint.is_none() {
                     self.hint = Some(Overlay::new(&self.video, "Cinnamoroll · Play hint")?);
                 }

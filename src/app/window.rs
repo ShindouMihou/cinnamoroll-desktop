@@ -12,7 +12,7 @@ pub(super) fn create_texture(
         .create_texture_streaming(PixelFormat::RGBA32, size.0, size.1)
         .map_err(|e| e.to_string())?;
     texture.set_blend_mode(BlendMode::None);
-    texture.set_scale_mode(ScaleMode::Nearest);
+    texture.set_scale_mode(ScaleMode::Linear);
     Ok(texture)
 }
 

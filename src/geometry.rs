@@ -56,9 +56,34 @@ pub fn place_next_to(anchor: Bounds, size: (u32, u32), display: Bounds, gap: f32
         .unwrap_or((x, y))
 }
 
+pub(crate) fn subpixel_offset(
+    position: (f32, f32),
+    logical: (u32, u32),
+    pixels: (u32, u32),
+) -> (f32, f32) {
+    (
+        (position.0 - position.0.round()) * pixels.0 as f32 / logical.0.max(1) as f32,
+        (position.1 - position.1.round()) * pixels.1 as f32 / logical.1.max(1) as f32,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fractional_gpu_offsets_preserve_motion_through_positive_and_negative_window_steps() {
+        for scale in [1, 2, 3] {
+            for step in -100..=100 {
+                let point = (step as f32 * 0.13, step as f32 * -0.17);
+                let offset = subpixel_offset(point, (128, 89), (128 * scale, 89 * scale));
+                assert!(offset.0.abs() <= scale as f32 * 0.5);
+                assert!(offset.1.abs() <= scale as f32 * 0.5);
+                assert!((point.0.round() + offset.0 / scale as f32 - point.0).abs() < 0.0001);
+                assert!((point.1.round() + offset.1 / scale as f32 - point.1).abs() < 0.0001);
+            }
+        }
+    }
+
     #[test]
     fn negative_monitor_coordinates_and_small_displays_are_safe() {
         let bounds = Bounds {

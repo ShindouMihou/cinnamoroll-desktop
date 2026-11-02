@@ -23,6 +23,16 @@ impl Pet {
             self.paused_at = Some(now);
         }
     }
+    pub(super) fn settle_motion(&mut self, now: f64) {
+        self.start(
+            if self.settings.reduced_motion {
+                Activity::Idle
+            } else {
+                Activity::Settle
+            },
+            now,
+        );
+    }
     pub(super) fn size(&self) -> (u32, u32) {
         (
             art::WIDTH * self.settings.size / 100,
@@ -54,14 +64,21 @@ impl Pet {
     }
 
     pub(super) fn place(&mut self, window: &mut Window) {
-        window.set_position(
-            WindowPos::Positioned(self.position.0.round() as i32),
-            WindowPos::Positioned(self.position.1.round() as i32),
+        let target = (
+            self.position.0.round() as i32,
+            self.position.1.round() as i32,
         );
+        if window.position() != target {
+            window.set_position(
+                WindowPos::Positioned(target.0),
+                WindowPos::Positioned(target.1),
+            );
+        }
     }
 
     pub(super) fn release(&mut self, now: f64, mouse: &sdl3::mouse::MouseUtil, clicked: bool) {
         if let Some(drag) = self.drag.take() {
+            self.companion.rhythm.settle(now, self.brain.quiet_seconds);
             self.companion.homecoming.reset();
             mouse.capture(false);
             if !drag.moved && clicked && matches!(self.play.mode, crate::play::Mode::EdgePeek(_)) {
@@ -108,6 +125,10 @@ impl Pet {
             return;
         }
         self.companion.homecoming.hold(elapsed);
+        self.companion.rhythm.hold(elapsed);
+        if let Some(trip) = self.companion.excursion.as_mut() {
+            trip.hold(elapsed);
+        }
         if let Some(offer) = self.companion.paw_offer.as_mut() {
             offer.hold(elapsed);
         }

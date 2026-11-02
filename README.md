@@ -62,7 +62,7 @@ The Mac installer uses `/Applications`, with `~/Applications` as a fallback when
 
 Prefer a ZIP? Manual downloads work too.
 
-The latest feature update is **v0.3.0**. Downloads are available on the [Releases page](https://github.com/ShindouMihou/cinnamoroll-desktop/releases).
+The latest feature update is **v0.4.0**. Downloads are available on the [Releases page](https://github.com/ShindouMihou/cinnamoroll-desktop/releases).
 
 | Your computer | What to download | Then… |
 | --- | --- | --- |

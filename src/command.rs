@@ -23,6 +23,8 @@ pub enum Command {
     Season(crate::companion::preferences::Season),
     Surprises,
     SurpriseItems,
+    RememberFavorites,
+    ResetFavorites,
     AdjustItemInterval(i32),
     Sticker,
     TapDance,

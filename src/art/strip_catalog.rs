@@ -3,6 +3,7 @@ use crate::behavior::Activity;
 pub(super) struct Strip {
     pub activity: Activity,
     pub name: &'static str,
+    pub rows: u32,
     pub bytes: &'static [u8],
 }
 
@@ -11,6 +12,7 @@ macro_rules! strip {
         Strip {
             activity: Activity::$activity,
             name: $name,
+            rows: 2,
             bytes: include_bytes!(concat!("../../assets/strips/runtime/", $name, ".png")),
         }
     };
@@ -41,7 +43,12 @@ pub(super) const STRIPS: &[Strip] = &[
     strip!(CozyNap, "cozy_nap"),
     strip!(Idle, "idle"),
     strip!(Held, "hanging"),
-    strip!(Walk, "walk"),
+    Strip {
+        activity: Activity::Walk,
+        name: "walk_dense",
+        rows: 3,
+        bytes: include_bytes!("../../assets/strips/runtime/walk_dense.png"),
+    },
     strip!(Snack, "snack"),
     strip!(Nap, "nap"),
     strip!(Listen, "listen"),
@@ -59,13 +66,25 @@ pub(super) const STRIPS: &[Strip] = &[
     strip!(Stretch, "stretch"),
     strip!(Pant, "pant"),
     strip!(Stalk, "stalk"),
-    strip!(Pounce, "pounce"),
-    strip!(Stumble, "stumble"),
+    Strip {
+        activity: Activity::Pounce,
+        name: "pounce_dense",
+        rows: 3,
+        bytes: include_bytes!("../../assets/strips/runtime/pounce_dense.png"),
+    },
+    Strip {
+        activity: Activity::Stumble,
+        name: "stumble_dense",
+        rows: 3,
+        bytes: include_bytes!("../../assets/strips/runtime/stumble_dense.png"),
+    },
+    strip!(Settle, "settle"),
     strip!(Dizzy, "dizzy"),
 ];
 
 pub(super) fn find(activity: Activity) -> Option<&'static Strip> {
     let source = match activity {
+        Activity::Turn => Activity::Settle,
         Activity::Blink | Activity::Watching | Activity::Waiting | Activity::Land => Activity::Idle,
         Activity::Study => Activity::Read,
         Activity::Breathe => Activity::Listen,
@@ -83,6 +102,8 @@ pub(super) fn directional(activity: Activity) -> bool {
     matches!(
         activity,
         Activity::Walk
+            | Activity::Turn
+            | Activity::Settle
             | Activity::PawPlay
             | Activity::ChasePause
             | Activity::Stalk

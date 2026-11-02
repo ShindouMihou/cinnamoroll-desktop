@@ -10,21 +10,25 @@ fn frames_from_source(
     bytes: &[u8],
     activity: Activity,
     size: (u32, u32),
+    rows: u32,
 ) -> Result<Option<Vec<Pixmap>>, String> {
     let sheet = Pixmap::decode_png(bytes).map_err(|error| error.to_string())?;
     if sheet.width() < 4 || sheet.height() < 2 {
         return Err("Animation strip is too small".into());
     }
     let mut cells = Vec::with_capacity(8);
-    for index in 0..8 {
+    for index in 0..rows * 4 {
         let left = index % 4 * sheet.width() / 4;
         let right = (index % 4 + 1) * sheet.width() / 4;
-        let top = index / 4 * sheet.height() / 2;
-        let bottom = (index / 4 + 1) * sheet.height() / 2;
+        let top = index / 4 * sheet.height() / rows;
+        let bottom = (index / 4 + 1) * sheet.height() / rows;
         let rect = IntRect::from_xywh(left as i32, top as i32, right - left, bottom - top)
             .ok_or("Invalid animation frame")?;
         let image = sheet.clone_rect(rect).ok_or("Missing animation frame")?;
         cells.push(isolate(image)?);
+    }
+    if activity == Activity::Stumble && rows == 3 {
+        cells[2..5].rotate_right(1);
     }
     let widest = cells
         .iter()
@@ -163,12 +167,16 @@ fn isolate(mut image: Pixmap) -> Result<Cell, String> {
 pub fn prepare(source: &std::path::Path, directory: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
     for strip in super::strip_catalog::STRIPS {
+        if !source.join(format!("{}.png", strip.name)).exists() {
+            continue;
+        }
         let (activity, name) = (strip.activity, strip.name);
         let bytes =
             std::fs::read(source.join(format!("{name}.png"))).map_err(|error| error.to_string())?;
-        let frames =
-            frames_from_source(&bytes, activity, (320, 224))?.ok_or("No dedicated strip")?;
-        let mut sheet = Pixmap::new(1280, 448).ok_or("Cannot allocate normalized strip")?;
+        let frames = frames_from_source(&bytes, activity, (320, 224), strip.rows)?
+            .ok_or("No dedicated strip")?;
+        let mut sheet =
+            Pixmap::new(1280, strip.rows * 224).ok_or("Cannot allocate normalized strip")?;
         for (index, frame) in frames.into_iter().enumerate() {
             sheet.draw_pixmap(
                 (index % 4 * 320) as i32,

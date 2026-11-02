@@ -1,0 +1,39 @@
+{
+  "generator": "built-in image_gen.imagegen",
+  "assets": [
+    {
+      "name": "walk_dense",
+      "runtime_path": "assets/strips/runtime/walk_dense.png",
+      "source_path": "assets/strips/polish-source/walk_dense.png",
+      "prompt_specification": "Create a production Cinnamoroll sprite sheet in the exact reference style. Twelve sequential poses in four columns and three rows, transparent background. Continuous slow walking loop facing right: alternating contact, passing, lift and extension, gentle ear lag, consistent head/body volume and ground line, no standing pauses. Keep the full character inside every cell. White fur, orange-brown outlines, blue eyes and pink cheeks, exactly two arms and two legs.",
+      "frame_count": 12
+    },
+    {
+      "name": "pounce_dense",
+      "runtime_path": "assets/strips/runtime/pounce_dense.png",
+      "source_path": "assets/strips/polish-source/pounce_dense.png",
+      "prompt_specification": "Production Cinnamoroll sprite sheet, new 4:3 canvas, four columns and three rows of square cells, twelve sequential poses. Reference-matched white fur, orange-brown outline, blue eyes, pink cheeks, long ears and curled tail. Profile facing right, consistent size. Crouch, deepen crouch, haunch wiggle/push-off, airborne rise, reaching, peak reach, descending, approach floor and soft uncertain landing. Transparent background, generous gutters, no clipping, labels, ground or extra limbs.",
+      "frame_count": 12
+    },
+    {
+      "name": "stumble_dense",
+      "runtime_path": "assets/strips/runtime/stumble_dense.png",
+      "source_path": "assets/strips/polish-source/stumble_dense.png",
+      "prompt_specification": "Production sprite sheet matching the Cinnamoroll reference. New 4:3 canvas with four columns and three rows of square cells, twelve distinct poses. Profile facing right: airborne reaching, descending, paw contact, compress, off-balance step, soft belly skid, sitting up, surprised sit, puzzled sit, then three seated spiral-eye recovery poses. Transparent background, generous margin in every cell, no clipping or labels. Cute harmless failure with consistent character scale.",
+      "frame_count": 12
+    },
+    {
+      "name": "settle",
+      "runtime_path": "assets/strips/runtime/settle.png",
+      "source_path": "assets/strips/polish-source/settle.png",
+      "prompt_specification": "New eight-frame Cinnamoroll turning and settling strip matching the idle reference. Four columns by two rows, transparent. Side profile facing right, three-quarter turn, near-front knee bend, front-facing small squash, upright recovery, closed-eye contented smile, reopen eyes, calm neutral front pose. Same baseline and size, full ears and tail, exactly two paws and feet, no props or labels. Played in reverse for walk preparation.",
+      "frame_count": 8
+    }
+  ],
+  "reference_paths": [
+    "assets/strips/runtime/walk.png",
+    "assets/strips/runtime/pounce.png",
+    "assets/strips/runtime/stumble.png",
+    "assets/strips/runtime/idle.png"
+  ]
+}

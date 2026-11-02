@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Activity {
+    Turn,
+    Settle,
     Groom,
     PlaneReturn,
     TeaSip,
@@ -64,7 +66,9 @@ pub enum Activity {
 }
 
 impl Activity {
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 59] = [
+        Self::Turn,
+        Self::Settle,
         Self::Groom,
         Self::PlaneReturn,
         Self::TeaSip,
@@ -126,6 +130,8 @@ impl Activity {
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::Turn => "Turning for a little stroll",
+            Self::Settle => "Settling softly",
             Self::Groom => "Enjoying a gentle brush",
             Self::PlaneReturn => "Returning your paper plane",
             Self::TeaSip => "Sipping tea",
@@ -192,6 +198,8 @@ impl Activity {
 
     pub fn duration(self) -> (f64, f64) {
         match self {
+            Self::Turn => (0.35, 0.35),
+            Self::Settle => (0.45, 0.45),
             Self::Breathe => (24., 24.),
             Self::PlaneReturn
             | Self::TeaSip

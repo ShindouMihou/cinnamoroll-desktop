@@ -71,13 +71,18 @@ impl CupRound {
     pub fn hit(&self, point: (f32, f32), size: (u32, u32)) -> Option<u8> {
         let x = point.0 * 160. / size.0 as f32;
         let y = point.1 * 112. / size.1 as f32;
-        if !(24. ..102.).contains(&y) {
+        if !(14. ..112.).contains(&y) {
             return None;
         }
         [28., 80., 132.]
             .iter()
-            .position(|center| (x - center).abs() < 22.)
-            .map(|index| index as u8)
+            .enumerate()
+            .filter_map(|(index, center)| {
+                let distance = (x - center).abs();
+                (distance <= 24.).then_some((index as u8, distance))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(index, _)| index)
     }
     pub fn winning_slot(&self) -> u8 {
         self.order
@@ -185,6 +190,15 @@ impl CupRound {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cup_targets_accept_small_misses_and_keep_slot_selection_unambiguous() {
+        let game = CupRound::new(0., 0);
+        assert_eq!(game.hit((5., 18.), (160, 112)), Some(0));
+        assert_eq!(game.hit((80., 18.), (160, 112)), Some(1));
+        assert_eq!(game.hit((155., 108.), (160, 112)), Some(2));
+        assert_eq!(game.hit((-10., 40.), (160, 112)), None);
+    }
     #[test]
     fn the_star_follows_its_cup_through_three_visible_swaps_before_guessing() {
         let mut game = CupRound::new(0., 0);

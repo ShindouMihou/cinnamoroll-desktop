@@ -54,6 +54,7 @@ impl Default for StudyPreset {
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Extras {
+    pub favorites: super::favorites::Favorites,
     pub comfort: super::comfort::Preferences,
     pub keepsakes: u8,
     pub dream_bubbles: bool,
@@ -74,6 +75,7 @@ pub struct Extras {
 impl Default for Extras {
     fn default() -> Self {
         Self {
+            favorites: super::favorites::Favorites::default(),
             comfort: super::comfort::Preferences::default(),
             keepsakes: 0,
             dream_bubbles: true,
@@ -109,7 +111,8 @@ impl Default for Extras {
 
 impl Extras {
     pub fn validate(&self) -> bool {
-        self.comfort.valid()
+        self.favorites.valid()
+            && self.comfort.valid()
             && self
                 .study_bookmark
                 .as_ref()

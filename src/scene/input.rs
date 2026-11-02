@@ -16,6 +16,7 @@ impl Scene {
         mouse: &MouseUtil,
     ) -> (Option<Activity>, bool) {
         let InputPosition { pointer, pet } = position;
+        let learned_before = s.extras.favorites.clone();
         if self
             .hint
             .as_ref()
@@ -56,6 +57,7 @@ impl Scene {
                         c.item = None;
                     }
                     c.paw_offer = None;
+                    let cancelled_outing = c.excursion.take().is_some();
                     let Some(window) = self.corner.as_ref() else {
                         return (None, false);
                     };
@@ -69,9 +71,17 @@ impl Scene {
                         self.settled_offset,
                     ));
                     mouse.capture(true);
+                    if cancelled_outing {
+                        return (Some(Activity::Idle), false);
+                    }
                 } else if let Some(item) = c.item.as_mut() {
                     c.cozy_return = None;
                     c.after_action = None;
+                    c.rhythm.settle(now, f64::from(s.idle_pause_seconds));
+                    if !item.remembered {
+                        item.remembered = true;
+                        s.extras.favorites.remember(item.kind);
+                    }
                     if item.kind == Kind::Plush {
                         item.carried = false;
                     }
@@ -86,8 +96,12 @@ impl Scene {
                     if item.kind == Kind::HideCups {
                         item.expires = now + 120.;
                         let size = item.kind.size();
+                        let point = self
+                            .item
+                            .as_ref()
+                            .map_or((*x, *y), |overlay| overlay.art_point((*x, *y)));
                         let chosen = item.cups.as_mut().is_some_and(|game| {
-                            game.hit((*x, *y), size)
+                            game.hit(point, size)
                                 .is_some_and(|index| game.click(index, now))
                         });
                         return (chosen.then_some(Activity::CupPeek), false);
@@ -100,7 +114,11 @@ impl Scene {
                         item.activated = true;
                         return (Some(Activity::Curious), true);
                     } else if item.kind == Kind::Bubbles {
-                        if !item.pop_at((*x, *y)) {
+                        let point = self
+                            .item
+                            .as_ref()
+                            .map_or((*x, *y), |overlay| overlay.art_point((*x, *y)));
+                        if !item.pop_at(point) {
                             return (None, false);
                         }
                         let empty = item.bubbles == 0;
@@ -124,6 +142,7 @@ impl Scene {
             } => {
                 if corner {
                     c.paw_offer = None;
+                    c.excursion = None;
                     if c.cozy_return.take().is_some() {
                         c.item = None;
                     }
@@ -174,6 +193,9 @@ impl Scene {
                     return (if moved { None } else { Some(Activity::CozyNap) }, moved);
                 }
                 if let Some(item) = c.item.as_mut() {
+                    if item.held {
+                        c.rhythm.settle(now, f64::from(s.idle_pause_seconds));
+                    }
                     item.release_at(now);
                 }
             }
@@ -183,6 +205,9 @@ impl Scene {
             } => {
                 let save = self.corner_drag.take().is_some();
                 if let Some(item) = c.item.as_mut() {
+                    if item.held {
+                        c.rhythm.settle(now, f64::from(s.idle_pause_seconds));
+                    }
                     item.release_at(now);
                 }
                 mouse.capture(false);
@@ -216,11 +241,23 @@ impl Scene {
                 keycode: Some(sdl3::keyboard::Keycode::Escape),
                 ..
             } => {
+                let was_playing = c
+                    .item
+                    .as_ref()
+                    .is_some_and(|item| item.kind != Kind::ClearZone);
                 c.clear_play();
-                return (Some(Activity::Idle), false);
+                c.rhythm.settle(now, f64::from(s.idle_pause_seconds));
+                return (
+                    Some(if was_playing {
+                        Activity::Happy
+                    } else {
+                        Activity::Idle
+                    }),
+                    false,
+                );
             }
             _ => {}
         }
-        (None, false)
+        (None, s.extras.favorites != learned_before)
     }
 }

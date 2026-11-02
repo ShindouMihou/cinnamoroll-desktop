@@ -76,7 +76,7 @@ impl Pet {
             Command::ToyBubbles => self.spawn_item(Kind::Bubbles, now),
             Command::PutAway => {
                 self.companion.clear_play();
-                self.interact(Activity::Idle, now);
+                self.interact(Activity::Happy, now);
             }
             _ => return false,
         }

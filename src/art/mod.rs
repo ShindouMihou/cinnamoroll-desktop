@@ -1,11 +1,13 @@
 pub(crate) mod accessories;
 mod atlas;
 mod attachment;
+pub(crate) mod cache;
 mod cozy_corner;
 mod decorations;
 mod hint;
 mod moment_assets;
 mod moments;
+pub(crate) mod performance;
 mod play_assets;
 mod playthings;
 pub(crate) mod stickers;
@@ -283,11 +285,13 @@ impl Animation {
             let index = if reduced {
                 0
             } else {
-                [0, 1, 2, 4, 5, 6][((elapsed.max(0.) % 1.) * 6.) as usize]
+                ((elapsed.max(0.) % 1.) * self.frames.len() as f64) as usize
             };
             return &self.frames[index];
         }
         let fps = match self.activity {
+            Activity::Turn => 24.,
+            Activity::Settle => 18.,
             Activity::Study
             | Activity::CozyNap
             | Activity::RainPlay
@@ -312,7 +316,7 @@ impl Animation {
             | Activity::BubblePop => 5.,
             Activity::Run => 12.,
             Activity::Excited => 6.,
-            Activity::Pounce => 14.,
+            Activity::Pounce => 20.,
             Activity::Snack => 5.,
             Activity::Listen | Activity::Petting => 4.,
             Activity::Dance => 6.,
@@ -322,7 +326,7 @@ impl Animation {
             Activity::Pant | Activity::Happy | Activity::Shy | Activity::Stretch => 4.,
             Activity::Held => 6.,
             Activity::Dizzy => 8.,
-            Activity::Stumble => 14.,
+            Activity::Stumble => 20.,
             Activity::Boop => 6.,
             Activity::Blink => 10.,
             Activity::Land => 12.,
@@ -342,7 +346,9 @@ impl Animation {
             let tick = (elapsed.max(0.) * fps) as usize;
             if matches!(
                 self.activity,
-                Activity::Land
+                Activity::Turn
+                    | Activity::Settle
+                    | Activity::Land
                     | Activity::Pounce
                     | Activity::Stumble
                     | Activity::Stalk
@@ -398,7 +404,7 @@ fn frame_count(activity: Activity) -> usize {
 pub fn gallery(directory: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(directory).map_err(|e| e.to_string())?;
     let mut html = String::from(
-        "<!doctype html><meta charset=utf-8><title>Cinnamoroll · Activity gallery</title><style>body{font:16px system-ui;background:#f2f7fb;color:#52768b;margin:48px}h1{font-size:28px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}figure{margin:0;padding:20px;background:white;border-radius:24px;text-align:center}img{width:100%}figcaption{margin-top:8px}</style><h1>Cinnamoroll · Activity gallery</h1><p>Your existing ChatGPT pet artwork · 56 behavior states · 44 dedicated strips</p><main>",
+        "<!doctype html><meta charset=utf-8><title>Cinnamoroll · Activity gallery</title><style>body{font:16px system-ui;background:#f2f7fb;color:#52768b;margin:48px}h1{font-size:28px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}figure{margin:0;padding:20px;background:white;border-radius:24px;text-align:center}img{width:100%}figcaption{margin-top:8px}</style><h1>Cinnamoroll · Activity gallery</h1><p>Native artwork and animation states</p><main>",
     );
     for activity in Activity::ALL {
         let filename = format!("{activity:?}.png");

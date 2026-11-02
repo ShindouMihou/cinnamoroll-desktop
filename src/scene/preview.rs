@@ -120,3 +120,38 @@ pub(crate) fn social(folder: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+pub(crate) fn polish(folder: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    for (name, activity, count, fps) in [
+        ("walk", Activity::Walk, 12, 12.),
+        ("turn", Activity::Turn, 8, 24.),
+        ("settle", Activity::Settle, 8, 18.),
+        ("pounce", Activity::Pounce, 12, 20.),
+        ("landing", Activity::Stumble, 12, 20.),
+        ("dizzy", Activity::Dizzy, 8, 8.),
+    ] {
+        for (direction, facing) in [("right", 1.), ("left", -1.)] {
+            for (outfit, accessory) in [
+                ("plain", crate::companion::preferences::Accessory::None),
+                ("bow", crate::companion::preferences::Accessory::Bow),
+            ] {
+                let animation =
+                    Animation::new(activity, facing, (320, 224))?.with_accessory(accessory)?;
+                for index in 0..count {
+                    animation
+                        .frame(f64::from(index) / fps, false)
+                        .save_png(folder.join(format!("{name}-{direction}-{outfit}-{index}.png")))
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+        }
+    }
+    let mut ball = super::hit_area::frame(Decoration::Ball, (60, 60), (120, 120), 12, 0)?;
+    ball.save_png(folder.join("ball.png"))
+        .map_err(|e| e.to_string())?;
+    super::hit_area::highlight(&mut ball, (60, 60));
+    ball.save_png(folder.join("ball-hover.png"))
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}

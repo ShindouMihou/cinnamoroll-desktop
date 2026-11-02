@@ -25,6 +25,7 @@ pub enum Kind {
 }
 
 pub struct Item {
+    pub remembered: bool,
     pub kind: Kind,
     pub position: (f32, f32),
     pub velocity: (f32, f32),
@@ -47,6 +48,7 @@ pub struct Item {
 impl Item {
     pub fn new(kind: Kind, position: (f32, f32), now: f64) -> Self {
         Self {
+            remembered: false,
             kind,
             position,
             velocity: (0., 0.),
@@ -151,6 +153,12 @@ impl Item {
             return Some(cups.hint());
         }
         match self.kind {
+            Kind::Treat => Some("Bring the treat near his nose"),
+            Kind::Tea | Kind::Plush => Some("Bring close, then let go"),
+            Kind::Blanket => Some("Offer close to tuck him in"),
+            Kind::Pillow => Some("Offer for a cozy nap"),
+            Kind::Parcel => Some("Click to open your little gift"),
+            Kind::Palette => Some("Click to change the colors"),
             Kind::Brush => Some("Brush his head or ears"),
             Kind::Dandelion => Some("Offer near his nose"),
             Kind::SnowGlobe => Some("Drag to shake the globe"),
@@ -167,14 +175,22 @@ impl Item {
     }
     pub fn pop_at(&mut self, point: (f32, f32)) -> bool {
         let circles = [(22.5, 47.5, 12.5), (52.5, 24.5, 14.5), (75.5, 53.5, 11.)];
-        for (index, (x, y, radius)) in circles.into_iter().enumerate() {
-            if self.bubbles & (1 << index) != 0 && (point.0 - x).hypot(point.1 - y) <= radius + 2. {
-                self.bubbles &= !(1 << index);
-                self.popped = index as u8 + 1;
-                return true;
-            }
+        let nearest = circles
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, (x, y, radius))| {
+                let distance = (point.0 - x).hypot(point.1 - y);
+                (self.bubbles & (1 << index) != 0 && distance <= radius + 8.)
+                    .then_some((index, distance))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((index, _)) = nearest {
+            self.bubbles &= !(1 << index);
+            self.popped = index as u8 + 1;
+            true
+        } else {
+            false
         }
-        false
     }
     pub fn step(&mut self, dt: f32, bounds: Bounds, reduced: bool) {
         if self.held
@@ -251,6 +267,17 @@ impl Kind {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bubble_clicks_allow_a_small_miss_and_choose_the_nearest_remaining_bubble() {
+        let mut item = Item::new(Kind::Bubbles, (0., 0.), 0.);
+        assert!(item.pop_at((40., 47.5)));
+        assert_eq!(item.popped, 1);
+        assert_eq!(item.bubbles, 6);
+        assert!(item.pop_at((52.5, 24.5)));
+        assert_eq!(item.popped, 2);
+        assert!(!item.pop_at((-20., -20.)));
+    }
+
     #[test]
     fn thrown_balls_are_bounded_settle_and_never_teleport_after_a_stall() {
         let b = Bounds {

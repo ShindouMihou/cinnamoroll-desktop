@@ -5,6 +5,7 @@ use chrono::Timelike;
 impl Pet {
     pub(super) fn maybe_chase(&mut self, now: f64, low_battery: bool) {
         if !self.quiet_busy()
+            && self.companion.rhythm.ready(now)
             && now >= self.next_chase
             && self.settings.occasional_chase
             && !self.settings.reduced_motion
@@ -118,6 +119,7 @@ impl Pet {
 
     pub(super) fn interact(&mut self, activity: Activity, now: f64) {
         self.companion.clear_play();
+        self.companion.rhythm.settle(now, self.brain.quiet_seconds);
         self.play.cancel();
         self.interaction.reset_stroke();
         self.start(activity, now);
@@ -277,7 +279,21 @@ impl Pet {
             self.position = clamped;
             self.place(window);
         }
-        self.brain.tick(now, chrono::Local::now().hour());
+        if self.brain.activity == Activity::Idle && !self.companion.rhythm.ready(now) {
+            self.brain.until = self.brain.until.max(self.companion.rhythm.next_ready());
+        }
+        let previous = self.brain.activity;
+        if self.brain.tick(now, chrono::Local::now().hour()) {
+            if previous.moves() && self.brain.activity == Activity::Idle {
+                self.settle_motion(now);
+            } else if self.brain.activity == Activity::Walk
+                && !self.settings.reduced_motion
+                && !low_battery
+            {
+                self.start(Activity::Turn, now);
+                self.companion.after_action = Some((now + 0.35, Activity::Walk));
+            }
+        }
         if self.brain.activity == Activity::EdgePeek {
             if low_battery {
                 self.start(Activity::Idle, now);

@@ -23,11 +23,21 @@ impl Page<'_, '_> {
             (Command::AdjustItemInterval(1), minutes < 60),
         );
         self.divider(350.);
-        self.section(375., "You make the moment");
-        self.note(407., "Treats, tea, ribbons, toys, and a little blanket.");
-        self.note(434., "Drag an item close to him to see his reaction.");
-        self.note(461., "Unoffered items disappear after two minutes.");
-        self.note(488., "Surprises wait during study, naps, and play.");
+        self.toggle(
+            373.,
+            "Remember favorite toys",
+            "Toy choices only, saved on this device.",
+            s.extras.favorites.enabled,
+            Command::RememberFavorites,
+        );
+        self.button(
+            [192., 449., 160., 28.],
+            "Reset toy preferences",
+            Action::Command(Command::ResetFavorites),
+            false,
+            s.extras.favorites.has_preferences(),
+        );
+        self.note(491., "Surprises wait during study, naps, and play.");
         self.button(
             [192., 112. + 397., 130., 24.],
             "Back to Playroom",

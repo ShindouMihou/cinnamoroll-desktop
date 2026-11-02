@@ -7,7 +7,8 @@ pub struct Routine {
 }
 
 impl Routine {
-    pub fn next(&mut self) -> Activity {
+    pub const COUNT: usize = 14;
+    pub fn next_at(&mut self, hour: u32) -> Activity {
         if self.remaining.is_empty() {
             self.remaining.extend([
                 Activity::TeaSip,
@@ -19,13 +20,53 @@ impl Routine {
                 Activity::Wave,
                 Activity::Stretch,
                 Activity::Curious,
+                Activity::Sneeze,
+                Activity::Shy,
+                Activity::Excited,
+                Activity::Snack,
+                Activity::LookAround,
             ]);
             fastrand::shuffle(&mut self.remaining);
             if self.remaining.last().copied() == self.last {
-                self.remaining.swap(0, 8);
+                self.remaining.swap(0, Self::COUNT - 1);
             }
         }
-        let activity = self.remaining.pop().unwrap_or(Activity::Wave);
+        let family = |activity| match activity {
+            Activity::Read | Activity::TeaSip | Activity::PlushHug | Activity::Snack => 0,
+            Activity::Dance | Activity::Play | Activity::Excited => 1,
+            _ => 2,
+        };
+        let last_family = self.last.map(family);
+        let varied = self
+            .remaining
+            .iter()
+            .any(|activity| Some(family(*activity)) != last_family);
+        let weights: Vec<u32> = self
+            .remaining
+            .iter()
+            .map(|activity| {
+                if varied && Some(family(*activity)) == last_family {
+                    return 0;
+                }
+                if (!(7..20).contains(&hour) && family(*activity) == 0)
+                    || ((7..11).contains(&hour) && *activity == Activity::Stretch)
+                {
+                    3
+                } else {
+                    1
+                }
+            })
+            .collect();
+        let mut roll = fastrand::u32(..weights.iter().sum::<u32>());
+        let mut chosen = self.remaining.len() - 1;
+        for (index, weight) in weights.into_iter().enumerate() {
+            if roll < weight {
+                chosen = index;
+                break;
+            }
+            roll -= weight;
+        }
+        let activity = self.remaining.swap_remove(chosen);
         self.last = Some(activity);
         activity
     }
@@ -47,8 +88,8 @@ mod tests {
         let mut last = None;
         for _ in 0..100 {
             let mut seen = std::collections::HashSet::new();
-            for _ in 0..9 {
-                let next = routine.next();
+            for _ in 0..Routine::COUNT {
+                let next = routine.next_at(12);
                 assert_ne!(Some(next), last);
                 assert!(seen.insert(next));
                 last = Some(next);

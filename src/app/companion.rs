@@ -160,7 +160,17 @@ impl Pet {
             self.brain.facing = (next.0 - self.position.0).signum();
         }
         if self.brain.activity != Activity::Walk {
+            if self.brain.activity != Activity::Turn {
+                self.start(Activity::Turn, now);
+                return false;
+            }
+            if now < self.brain.until {
+                return false;
+            }
             self.start(Activity::Walk, now);
+        }
+        if (next.0 - self.position.0).abs() > 0.1 {
+            self.brain.facing = (next.0 - self.position.0).signum();
         }
         self.position = self.bounds().clamp(next, self.size());
         self.place(window);
@@ -174,6 +184,9 @@ impl Pet {
         low_battery: bool,
     ) -> bool {
         if self.companion.paw_offer.is_some() {
+            return true;
+        }
+        if self.advance_excursion(now, dt, window, low_battery) {
             return true;
         }
         let stationary = self.settings.reduced_motion || low_battery;
@@ -202,7 +215,7 @@ impl Pet {
         if going_home {
             if self.move_toward(target, now, dt * 0.65, window, false) {
                 self.companion.homecoming.reset();
-                self.start(Activity::Idle, now);
+                self.settle_motion(now);
             }
             return true;
         }
@@ -212,7 +225,11 @@ impl Pet {
         if let Some((due, activity)) = self.companion.after_action {
             if now >= due {
                 self.companion.after_action = None;
+                let facing = self.brain.facing;
                 self.react(activity, now);
+                if activity == Activity::Walk {
+                    self.brain.facing = facing;
+                }
             }
             return true;
         }

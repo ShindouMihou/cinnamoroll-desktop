@@ -1,11 +1,14 @@
 pub mod comfort;
 pub mod corner;
+pub mod excursion;
 pub mod extras;
+pub mod favorites;
 pub mod games;
 pub mod homecoming;
 pub mod moments;
 pub mod placement;
 pub mod preferences;
+pub mod rhythm;
 pub mod routine;
 pub mod routing;
 pub mod social;
@@ -20,6 +23,9 @@ use world::Item;
 
 #[derive(Default)]
 pub struct Companion {
+    pub rhythm: rhythm::Rhythm,
+    pub last_surprise_item: Option<world::Kind>,
+    pub excursion: Option<excursion::Excursion>,
     pub paw_offer: Option<social::PawOffer>,
     pub cozy_return: Option<social::CozyReturn>,
     pub routine: routine::Routine,
@@ -50,7 +56,8 @@ impl Companion {
             .is_some_and(|item| !item.spontaneous || item.activated || item.held)
     }
     pub fn busy(&self) -> bool {
-        self.paw_offer.is_some()
+        self.excursion.is_some()
+            || self.paw_offer.is_some()
             || self.cozy_return.is_some()
             || self.study.active()
             || self.active_item()
@@ -59,6 +66,7 @@ impl Companion {
             || self.chase_return.is_some()
     }
     pub fn clear_play(&mut self) {
+        self.excursion = None;
         self.paw_offer = None;
         self.cozy_return = None;
         self.route = Default::default();

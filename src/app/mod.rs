@@ -7,10 +7,12 @@ mod companion_control;
 mod control;
 mod drag;
 mod edge;
+mod excursions;
 mod extra_control;
 mod extra_items;
 mod input;
 mod moments;
+mod pacing;
 mod play;
 mod playroom;
 mod routine_check;
@@ -78,11 +80,25 @@ pub fn run() -> Result<(), String> {
     if let Some(result) = crate::updates::apply(&arguments) {
         return result;
     }
+    if arguments.iter().any(|arg| arg == "--performance-check") {
+        art::performance::run()?;
+        return pacing::check();
+    }
+    if arguments.iter().any(|arg| arg == "--memory-check") {
+        return native::memory_check::run();
+    }
     if arguments.iter().any(|arg| arg == "--routine-check") {
         return routine_check::run();
     }
     if arguments.iter().any(|arg| arg == "--moments-check") {
         return crate::scene::moments_check::run();
+    }
+    if let Some(index) = arguments.iter().position(|arg| arg == "--polish-gallery") {
+        return crate::scene::preview::polish(std::path::Path::new(
+            arguments
+                .get(index + 1)
+                .ok_or("Missing polish preview folder")?,
+        ));
     }
     if let Some(index) = arguments.iter().position(|arg| arg == "--social-gallery") {
         return crate::scene::preview::social(std::path::Path::new(
@@ -274,6 +290,8 @@ pub fn run() -> Result<(), String> {
     let mut canvas = sdl3::render::create_renderer(window, None).map_err(|e| e.to_string())?;
     canvas.set_draw_color(Color::RGBA(0, 0, 0, 0));
     let creator = canvas.texture_creator();
+    let mut animation_cache = art::cache::AnimationCache::default();
+    let mut pacing = pacing::FramePacer::new(pacing::refresh(canvas.window()));
     let mut walk_cycle = art::walk_cycle::WalkCycle::default();
     let mut animation = Animation::new(
         pet.brain.activity,
@@ -309,6 +327,7 @@ pub fn run() -> Result<(), String> {
     let start = Instant::now();
     let mut last = start;
     let mut last_frame: Option<(Activity, usize, bool)> = None;
+    let mut last_offset: Option<(f32, f32)> = None;
     let mut pickup: Option<art::Pickup> = None;
     let mut last_draw = start - Duration::from_secs(1);
     let mut last_display_check = start;
@@ -340,6 +359,48 @@ pub fn run() -> Result<(), String> {
         if smoke.is_some_and(|limit| now >= limit) {
             break;
         }
+        let grabbed = pet.drag.is_some()
+            || scene.dragging_corner()
+            || pet.companion.item.as_ref().is_some_and(|item| item.held);
+        let motion = grabbed
+            || pet.companion.item.as_ref().is_some_and(|item| {
+                matches!(
+                    item.kind,
+                    crate::companion::world::Kind::Ball | crate::companion::world::Kind::Plane
+                ) && item.activated
+                    && !item.landed
+                    && !item.carried
+            })
+            || pet.brain.activity.moves()
+            || matches!(pet.brain.activity, Activity::Turn | Activity::Settle)
+            || pet.play.mode.is_chasing()
+            || matches!(
+                pet.play.mode,
+                crate::play::Mode::CaretWatch { .. } | crate::play::Mode::EdgePeek(_)
+            )
+            || pet
+                .companion
+                .item
+                .as_ref()
+                .and_then(|item| item.cups.as_ref())
+                .is_some_and(|game| game.animating(now));
+        let event = pacing.wait(
+            &mut events,
+            pacing::Demand {
+                motion,
+                animated: pet.brain.activity == Activity::Excited
+                    || pet.companion.item.as_ref().is_some_and(|item| {
+                        matches!(
+                            item.kind,
+                            crate::companion::world::Kind::Bubbles
+                                | crate::companion::world::Kind::Breathing
+                        )
+                    }),
+                suspended: (pet.hidden || pet.brain.paused) && !grabbed,
+                limited: low_battery || pet.settings.reduced_motion,
+            },
+        );
+        let now = start.elapsed().as_secs_f64();
         let dt = last.elapsed().as_secs_f32();
         last = Instant::now();
         if dt > 15.
@@ -350,38 +411,6 @@ pub fn run() -> Result<(), String> {
         {
             pet.start(Activity::Greet, now);
         }
-        let event = events.wait_event_timeout(Duration::from_millis(
-            if pet.drag.is_some()
-                || scene.dragging_corner()
-                || pet.companion.item.as_ref().is_some_and(|item| item.held)
-            {
-                16
-            } else if pet.hidden || pet.brain.paused {
-                200
-            } else if pet.companion.item.as_ref().is_some_and(|item| {
-                matches!(
-                    item.kind,
-                    crate::companion::world::Kind::Ball
-                        | crate::companion::world::Kind::Plane
-                        | crate::companion::world::Kind::Bubbles
-                        | crate::companion::world::Kind::Breathing
-                ) && item.activated
-            }) || (!pet.settings.reduced_motion
-                && pet
-                    .companion
-                    .item
-                    .as_ref()
-                    .and_then(|item| item.cups.as_ref())
-                    .is_some_and(|game| game.animating(now)))
-                || pet.brain.activity.moves()
-                || pet.brain.activity == Activity::Excited
-                || matches!(pet.play.mode, crate::play::Mode::ChaseCatch { .. })
-            {
-                33
-            } else {
-                100
-            },
-        ));
         for event in event.into_iter().chain(events.poll_iter()) {
             if let Some(menu) = pocket.as_mut()
                 && menu.owns(&event)
@@ -563,6 +592,7 @@ pub fn run() -> Result<(), String> {
         }
         if last_display_check.elapsed() > Duration::from_secs(5) {
             low_battery = crate::system::low_battery();
+            pacing.hz = pacing::refresh(canvas.window());
             let idle = crate::system::idle_seconds();
             quit |= updates.while_away(
                 idle,
@@ -750,8 +780,13 @@ pub fn run() -> Result<(), String> {
             || animation.accessory() != pet.settings.extras.accessory
         {
             let was_peeking = animation.activity() == Activity::EdgePeek;
-            animation = Animation::new(pet.brain.activity, pet.brain.facing, pixels)?
-                .with_accessory(pet.settings.extras.accessory)?;
+            animation = animation_cache.change(
+                animation,
+                pet.brain.activity,
+                pet.brain.facing,
+                pixels,
+                pet.settings.extras.accessory,
+            )?;
             if pet.brain.activity == Activity::EdgePeek {
                 window::apply_frame_shape(canvas.window(), animation.frame(0., true).clone())?;
             } else if was_peeking && !resized {
@@ -793,16 +828,35 @@ pub fn run() -> Result<(), String> {
         };
         let flip = false;
         let identity = (pet.brain.activity, frame.data().as_ptr() as usize, flip);
-        if last_frame != Some(identity) || last_draw.elapsed() > Duration::from_secs(5) {
+        let offset = crate::geometry::subpixel_offset(pet.position, pet.size(), pixels);
+        let changed = last_frame != Some(identity);
+        let stale = last_draw.elapsed() > Duration::from_secs(5);
+        if changed || stale {
             texture
                 .update(None, frame.data(), frame.width() as usize * 4)
                 .map_err(|e| e.to_string())?;
+        }
+        if changed || last_offset != Some(offset) || stale {
             canvas.clear();
             canvas
-                .copy_ex(&texture, None, None, 0., None, flip, false)
+                .copy_ex(
+                    &texture,
+                    None,
+                    Some(sdl3::render::FRect::new(
+                        offset.0,
+                        offset.1,
+                        frame.width() as f32,
+                        frame.height() as f32,
+                    )),
+                    0.,
+                    None,
+                    flip,
+                    false,
+                )
                 .map_err(|e| e.to_string())?;
             canvas.present();
             last_frame = Some(identity);
+            last_offset = Some(offset);
             last_draw = Instant::now();
         }
     }

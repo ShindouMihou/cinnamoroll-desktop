@@ -81,8 +81,59 @@ pub(super) fn run() -> Result<(), String> {
     if pet.companion.paw_offer.is_some() {
         return Err("Picking up the pet did not cancel its paw invitation".into());
     }
+    for (index, kind) in crate::companion::excursion::Kind::ALL
+        .into_iter()
+        .enumerate()
+    {
+        let begin = 1000. + index as f64 * 200.;
+        pet.interact(Activity::Idle, begin);
+        pet.position = (100., 100.);
+        if !pet.start_excursion(kind, begin, false) {
+            return Err(format!("Outing {kind:?} did not start"));
+        }
+        let mut seen = std::collections::HashSet::new();
+        for frame in 1..=3000 {
+            let now = begin + f64::from(frame) * 0.04;
+            pet.advance_companion(now, 0.04, &mut window, false);
+            seen.insert(pet.brain.activity);
+            if pet.companion.excursion.is_none() {
+                break;
+            }
+        }
+        if pet.companion.excursion.is_some()
+            || pet.quiet_busy()
+            || (pet.position.0 - 100.).hypot(pet.position.1 - 100.) > 6.
+            || pet.play.mode == crate::play::Mode::Sleeping
+        {
+            return Err(format!("Outing {kind:?} did not finish home and awake"));
+        }
+        for step in 0..3 {
+            if let Some((activity, _)) = kind.beat(step)
+                && !seen.contains(&activity)
+            {
+                return Err(format!("Outing {kind:?} skipped {activity:?}"));
+            }
+        }
+    }
+    pet.start_excursion(crate::companion::excursion::Kind::CloudPlay, 3000., false);
+    pet.advance_companion(3001., 0.04, &mut window, true);
+    if pet.companion.excursion.is_some() || pet.brain.activity != Activity::Idle {
+        return Err("Low battery did not stop an outing".into());
+    }
+    pet.start_excursion(crate::companion::excursion::Kind::CloudPlay, 4000., false);
+    pet.advance_companion(4101., 0.04, &mut window, false);
+    if pet.companion.excursion.is_some() {
+        return Err("Outing deadline did not release control".into());
+    }
+    pet.interact(Activity::Happy, 6000.);
+    pet.brain.start(Activity::Idle, 6004.);
+    pet.brain.until = 6005.;
+    pet.advance(6010., 0.04, &mut window, false);
+    if pet.brain.activity != Activity::Idle || pet.brain.until < 6060. {
+        return Err("Recent attention did not leave a quiet gap in the real idle scheduler".into());
+    }
     println!(
-        "Automatic rest ends, surprises resume, manual naps stay tucked in, plush routines return home awake, and invitations yield to direct interaction"
+        "Automatic rest ends, surprises resume, manual naps stay tucked in, plush routines and all five outings return home awake, and invitations yield to direct interaction"
     );
     Ok(())
 }

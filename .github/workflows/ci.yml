@@ -30,3 +30,8 @@ jobs:
       - run: cargo +stable fmt --check
       - run: cargo +stable clippy --locked --all-targets --features bundled-sdl,updater -- -D warnings
       - run: cargo +stable test --locked --features bundled-sdl,updater
+      - name: Measure animation preparation and native frame pacing
+        run: cargo +stable run --locked --features bundled-sdl,updater -- --performance-check
+      - name: Check macOS native memory growth
+        if: runner.os == 'macOS'
+        run: cargo +stable run --locked --features bundled-sdl,updater -- --memory-check

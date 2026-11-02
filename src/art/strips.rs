@@ -4,7 +4,8 @@ use tiny_skia::{FilterQuality, IntRect, Pixmap, PixmapPaint};
 pub(super) fn source_index(activity: Activity, index: usize) -> usize {
     match activity {
         Activity::ChasePause | Activity::Land => 0,
-        Activity::Dizzy => [5, 6, 7, 6, 5, 6, 7, 6][index],
+        Activity::Dizzy => [9, 10, 11, 10, 9, 10, 11, 10][index],
+        Activity::Turn => 7 - index,
         Activity::Blink => [0, 0, 3, 4, 5, 6, 7, 7][index],
         _ => index,
     }
@@ -20,11 +21,16 @@ pub(super) fn frames(
     };
     let bytes = strip.bytes;
     let sheet = Pixmap::decode_png(bytes).map_err(|error| error.to_string())?;
-    if sheet.width() != 1280 || sheet.height() != 448 {
-        return Err("Dedicated strips must have eight 320 by 224 frames".into());
+    if sheet.width() != 1280 || sheet.height() != strip.rows * 224 {
+        return Err("Dedicated strip dimensions do not match its frame grid".into());
     }
-    let mut frames = Vec::with_capacity(8);
-    for index in 0..8 {
+    let count = if activity == Activity::Dizzy {
+        8
+    } else {
+        strip.rows * 4
+    };
+    let mut frames = Vec::with_capacity(count as usize);
+    for index in 0..count {
         let source_index = source_index(activity, index as usize) as i32;
         let cell = sheet
             .clone_rect(
@@ -81,13 +87,13 @@ mod tests {
                 .unwrap()
                 .unwrap();
             let recovery = Animation::new(Activity::Dizzy, facing, (320, 224)).unwrap();
-            for (index, source) in [5, 6, 7, 6, 5, 6, 7, 6].into_iter().enumerate() {
+            for (index, source) in [9, 10, 11, 10, 9, 10, 11, 10].into_iter().enumerate() {
                 assert!(
                     recovery.frame(index as f64 / 8., false).data() == landing[source].data(),
                     "Recovery frame {index} switched away from the dazed landing strip"
                 );
             }
-            assert!(recovery.frame(0., true).data() == landing[5].data());
+            assert!(recovery.frame(0., true).data() == landing[9].data());
         }
     }
 
@@ -98,7 +104,15 @@ mod tests {
             .filter(|activity| super::super::strip_catalog::find(*activity).is_some())
         {
             let frames = frames(activity, (320, 224), 1.).unwrap().unwrap();
-            assert_eq!(frames.len(), 8);
+            let strip = super::super::strip_catalog::find(activity).unwrap();
+            assert_eq!(
+                frames.len(),
+                if activity == Activity::Dizzy {
+                    8
+                } else {
+                    strip.rows as usize * 4
+                }
+            );
             let mut baselines = Vec::new();
             for frame in &frames {
                 assert_eq!(frame.pixel(0, 0).unwrap().alpha(), 0);

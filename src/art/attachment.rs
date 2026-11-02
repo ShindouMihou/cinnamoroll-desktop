@@ -10,7 +10,7 @@ pub(super) struct Attachments {
     pub bag: [f32; 4],
 }
 
-type Rigs = BTreeMap<String, [Attachments; 8]>;
+type Rigs = BTreeMap<String, Vec<Attachments>>;
 
 pub(super) fn pose(
     activity: Activity,
@@ -29,8 +29,10 @@ pub(super) fn pose(
     let frames = rigs
         .get(strip.name)
         .ok_or_else(|| format!("Missing accessory attachments for {}", strip.name))?;
-    let source = super::strips::source_index(activity, index.min(7));
-    let mut pose = frames[source];
+    let source = super::strips::source_index(activity, index.min(strip.rows as usize * 4 - 1));
+    let mut pose = *frames
+        .get(source)
+        .ok_or("Missing animation accessory pose")?;
     for anchor in [&mut pose.hat, &mut pose.bow, &mut pose.scarf, &mut pose.bag] {
         if activity == Activity::Land {
             anchor[1] = 197. + (anchor[1] - 197.) * (0.94 + index as f32 / 7. * 0.06);
@@ -52,7 +54,13 @@ mod tests {
             if super::super::strip_catalog::find(activity).is_none() {
                 continue;
             }
-            for frame in 0..8 {
+            let strip = super::super::strip_catalog::find(activity).unwrap();
+            let count = if activity == Activity::Dizzy {
+                8
+            } else {
+                strip.rows as usize * 4
+            };
+            for frame in 0..count {
                 let right = pose(activity, frame, 1.).unwrap().unwrap();
                 let left = pose(activity, frame, -1.).unwrap().unwrap();
                 for (r, l) in [right.hat, right.bow, right.scarf, right.bag]
